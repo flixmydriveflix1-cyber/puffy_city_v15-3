@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>PUFFY CITY — Mega Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#000;overflow:hidden;font-family:'Rajdhani',sans-serif;user-select:none}
+#game-container{position:fixed;inset:0}
+
+/* ══════════ LOADING SCREEN ══════════ */
+#loading{position:fixed;inset:0;z-index:99999;background:radial-gradient(ellipse at 50% 60%,#0d1a06,#020a01);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .8s}
+#loading.out{opacity:0;pointer-events:none}
+.ld-logo{font-family:'Orbitron',sans-serif;font-size:clamp(32px,8vw,64px);font-weight:900;color:#fff;letter-spacing:6px;text-shadow:0 0 40px rgba(100,255,120,.7),0 0 80px rgba(50,200,80,.4)}
+.ld-sub{font-size:13px;color:rgba(255,255,255,.4);letter-spacing:4px;text-transform:uppercase}
+.ld-paw{font-size:48px;animation:pawPulse 1.2s ease-in-out infinite}
+@keyframes pawPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+.ld-bar{width:280px;height:4px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden}
+.ld-fill{height:100%;width:0%;background:linear-gradient(90deg,#22dd66,#88ff99);border-radius:4px;transition:width .3s;box-shadow:0 0 12px rgba(50,220,100,.6)}
+.ld-pct{font-family:'Orbitron',sans-serif;font-size:12px;color:rgba(100,255,130,.7);letter-spacing:2px}
+.ld-tips{font-size:11px;color:rgba(255,255,255,.25);letter-spacing:1px;margin-top:4px}
+
+/* ══════════ NIGHT OVERLAY ══════════ */
+#night-overlay{position:fixed;inset:0;background:rgba(5,8,25,0);pointer-events:none;z-index:1;transition:background .5s}
+
+/* ══════════ HUD TOP ══════════ */
+#hud{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:8px 16px;background:linear-gradient(180deg,rgba(0,0,0,.65),transparent);pointer-events:none}
+.hud-stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:4px 9px}
+.stat-icon{font-size:13px}
+.stat-lbl{font-size:9px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:1px}
+.stat-val{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;color:#fff;min-width:26px;text-align:right}
+.stat-val.hi{color:#44ff88}.stat-val.md{color:#ffcc22}.stat-val.lo{color:#ff4455}
+.hud-r{display:flex;align-items:center;gap:8px;pointer-events:all}
+.coin-box{display:flex;align-items:center;gap:5px;background:rgba(0,0,0,.55);border:1.5px solid rgba(255,208,64,.35);border-radius:12px;padding:5px 12px;font-family:'Orbitron',sans-serif;font-size:14px;font-weight:700;color:#ffd040;box-shadow:0 0 16px rgba(255,208,64,.15)}
+.hud-btn{background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#fff;font-size:16px;width:38px;height:38px;cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative;transition:all .15s}
+.hud-btn:hover{background:rgba(255,255,255,.1)}
+.hud-badge{position:absolute;top:-4px;right:-4px;background:#ff4455;color:#fff;font-size:7px;font-weight:900;padding:1px 4px;border-radius:6px}
+
+/* ══════════ TIME CLOCK ══════════ */
+#hud-clock{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:101;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:4px 14px;display:flex;align-items:center;gap:8px;pointer-events:none}
+#hud-time{font-family:'Orbitron',sans-serif;font-size:14px;color:#fff;letter-spacing:2px}
+#hud-timeicon{font-size:14px}
+
+/* ══════════ MISSIONS PANEL ══════════ */
+#missions-panel{position:fixed;top:60px;right:16px;z-index:200;width:220px;background:rgba(0,0,0,.75);border:1.5px solid rgba(100,220,255,.2);border-radius:16px;overflow:hidden;backdrop-filter:blur(12px)}
+.mp-head{padding:8px 12px;background:rgba(100,220,255,.06);border-bottom:1px solid rgba(100,220,255,.12);display:flex;align-items:center;gap:8px}
+.mp-title{font-family:'Orbitron',sans-serif;font-size:10px;color:#66ddff;letter-spacing:2px}
+.mp-list{padding:8px;display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto}
+.mp-list::-webkit-scrollbar{width:2px}.mp-list::-webkit-scrollbar-thumb{background:rgba(100,220,255,.2)}
+.mission-item{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:7px 9px;cursor:pointer;transition:all .15s}
+.mission-item:hover{background:rgba(100,220,255,.06);border-color:rgba(100,220,255,.2)}
+.mission-item.active{border-color:rgba(100,220,255,.45);background:rgba(100,220,255,.08)}
+.mission-item.done{border-color:rgba(100,255,140,.35);background:rgba(60,200,80,.06);opacity:.7}
+.mi-name{font-size:10px;font-weight:700;color:#fff;margin-bottom:3px}
+.mi-desc{font-size:9px;color:rgba(255,255,255,.4);line-height:1.4}
+.mi-reward{font-size:9px;color:#ffd040;margin-top:4px}
+.mi-progress{height:3px;background:rgba(255,255,255,.08);border-radius:3px;margin-top:5px;overflow:hidden}
+.mi-bar{height:100%;background:linear-gradient(90deg,#22aaff,#66ddff);border-radius:3px;transition:width .4s}
+
+/* ══════════ CITY STATS (bottom left) ══════════ */
+#city-stats{position:fixed;bottom:170px;left:16px;z-index:200;background:rgba(0,0,0,.7);border:1.5px solid rgba(77,255,145,.15);border-radius:14px;padding:10px 14px;width:160px;backdrop-filter:blur(10px)}
+.cs-title{font-family:'Orbitron',sans-serif;font-size:9px;color:rgba(77,255,145,.7);letter-spacing:2px;margin-bottom:8px}
+.cs-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.cs-lbl{font-size:10px;color:rgba(255,255,255,.45)}
+.cs-val{font-family:'Orbitron',sans-serif;font-size:11px;color:#fff;font-weight:700}
+
+/* ══════════ MINIMAP ══════════ */
+#minimap{position:fixed;bottom:170px;right:16px;z-index:200;width:150px;height:150px;border-radius:50%;overflow:hidden;border:2px solid rgba(77,255,145,.25);box-shadow:0 0 20px rgba(0,0,0,.6),inset 0 0 20px rgba(0,0,0,.4)}
+#mm-canvas{width:150px;height:150px;border-radius:50%}
+#minimap-lbl{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-family:'Orbitron',sans-serif;font-size:7px;color:rgba(77,255,145,.5);letter-spacing:2px}
+
+/* ══════════ CONTROLS (joystick area) ══════════ */
+#controls{position:fixed;bottom:0;left:0;right:0;height:160px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 16px 20px;pointer-events:none;z-index:300}
+.ctrl-l,.ctrl-r{display:flex;align-items:flex-end;gap:10px;pointer-events:all}
+#btn-joy{width:88px;height:88px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.06),rgba(255,255,255,.02));border:2px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;touch-action:none;position:relative}
+#joy-thumb{position:absolute;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.55),rgba(255,255,255,.18));top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none}
+.ctrl-btn{width:56px;height:56px;border-radius:16px;background:rgba(0,0,0,.5);border:1.5px solid rgba(255,255,255,.14);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .12s;touch-action:manipulation}
+.ctrl-btn:active,.ctrl-btn.active{transform:scale(.9);background:rgba(255,255,255,.15)}
+
+/* ══════════ ACTION BUTTONS (right side) ══════════ */
+#btn-run {background:linear-gradient(150deg,#cc8800,#885500);border-color:rgba(255,180,40,.5)}
+#btn-fire{background:linear-gradient(150deg,#cc2222,#881111);border-color:rgba(255,80,80,.5)}
+#btn-pov {background:linear-gradient(150deg,#226688,#113355);border-color:rgba(80,180,255,.5);font-size:13px;font-weight:900;letter-spacing:1px;font-family:'Orbitron',sans-serif}
+#btn-pov.active{background:linear-gradient(150deg,#0066cc,#003388);border-color:rgba(80,180,255,.8);box-shadow:0 0 20px rgba(80,180,255,.5)}
+
+/* ══════════ SHOP BUTTON ══════════ */
+#btn-shop{position:fixed;bottom:24px;right:96px;z-index:500;width:72px;height:72px;border-radius:20px;background:linear-gradient(150deg,#8800ff,#5500cc);border:2.5px solid rgba(200,120,255,.65);box-shadow:0 8px 30px rgba(100,0,255,.6),0 0 0 0 rgba(200,120,255,.3);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;animation:shopPulse 2s ease-in-out infinite;transition:transform .1s;font-family:'Rajdhani',sans-serif}
+#btn-shop:active{transform:scale(.9)}
+@keyframes shopPulse{0%,100%{box-shadow:0 8px 30px rgba(100,0,255,.6),0 0 0 0 rgba(200,120,255,.3)}50%{box-shadow:0 8px 30px rgba(100,0,255,.7),0 0 0 12px rgba(200,120,255,0)}}
+.shop-icon{font-size:26px;line-height:1}
+.shop-lbl{font-size:8px;font-weight:900;color:#fff;text-transform:uppercase;letter-spacing:1.5px}
+/* Tooltip */
+#shop-tip{position:fixed;bottom:106px;right:80px;z-index:501;background:linear-gradient(135deg,rgba(130,0,255,.9),rgba(80,0,200,.9));border:1.5px solid rgba(200,120,255,.5);border-radius:14px;padding:7px 16px;font-size:11px;color:#fff;font-weight:700;pointer-events:none;white-space:nowrap;opacity:0;transition:opacity .4s;letter-spacing:.5px}
+#shop-tip.show{opacity:1}
+#shop-tip::after{content:'';position:absolute;bottom:-7px;right:22px;border:7px solid transparent;border-top-color:rgba(200,120,255,.5);border-bottom:none}
+
+/* ══════════ EDIT BUTTON ══════════ */
+#btn-edit{position:fixed;bottom:24px;right:16px;z-index:500;width:58px;height:58px;border-radius:16px;background:linear-gradient(150deg,#224488,#0d2244);border:2px solid rgba(80,160,255,.5);box-shadow:0 6px 22px rgba(40,100,220,.45);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:all .12s;font-family:'Rajdhani',sans-serif}
+#btn-edit.active{background:linear-gradient(150deg,#ff8800,#cc4400);border-color:rgba(255,160,40,.7);box-shadow:0 0 28px rgba(255,130,0,.55)}
+
+/* ══════════ PLACEMENT PANEL ══════════ */
+#place-hint{position:fixed;bottom:170px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.9);border:1.5px solid rgba(0,229,255,.5);border-radius:24px;padding:8px 22px;z-index:850;color:#fff;font-size:12px;font-weight:700;display:none;pointer-events:none;box-shadow:0 4px 20px rgba(0,229,255,.2);letter-spacing:.5px}
+#place-panel{position:fixed;bottom:160px;left:50%;transform:translateX(-50%);z-index:850;background:rgba(0,5,0,.96);border:2px solid rgba(0,229,255,.55);border-radius:20px;padding:12px 18px;display:none;flex-direction:row;align-items:center;gap:12px;box-shadow:0 6px 40px rgba(0,229,255,.18);flex-wrap:wrap;justify-content:center;max-width:95vw}
+#pp-name{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:900;color:#00e5ff;letter-spacing:2px;text-transform:uppercase}
+.pp-ctrl{display:flex;align-items:center;gap:7px}
+.pp-lbl{font-size:10px;color:rgba(255,255,255,.5);font-weight:700}
+.pp-val{font-size:11px;font-weight:900;color:#fff;min-width:38px;text-align:right;font-family:'Orbitron',sans-serif}
+input[type=range].pp-range{width:90px;-webkit-appearance:none;height:3px;border-radius:6px;background:rgba(0,229,255,.18);outline:none;cursor:pointer}
+input[type=range].pp-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#00e5ff,#0055bb);box-shadow:0 0 8px rgba(0,229,255,.5);cursor:pointer}
+.pp-sep{width:1px;height:26px;background:rgba(0,229,255,.15)}
+#pp-confirm{padding:7px 16px;border-radius:10px;border:1.5px solid rgba(77,255,145,.5);background:linear-gradient(135deg,#1a4a2a,#0d3018);color:#4dff91;font-weight:900;font-size:11px;cursor:pointer;font-family:'Orbitron',sans-serif;letter-spacing:1px}
+#pp-cancel{padding:7px 10px;border-radius:10px;border:1.5px solid rgba(255,60,60,.4);background:rgba(200,40,40,.1);color:#ff6666;font-weight:700;font-size:11px;cursor:pointer}
+.pp-hint{font-size:8px;color:rgba(0,229,255,.35);letter-spacing:1px;text-align:center;width:100%;padding-top:1px}
+
+/* ══════════ CROSSHAIR / RETICLE ══════════ */
+#crosshair{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:700;pointer-events:none;width:80px;height:80px}
+.ch-ring{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;border:1px solid rgba(255,255,255,.25);border-radius:50%;box-shadow:0 0 8px rgba(0,0,0,.4),inset 0 0 8px rgba(0,0,0,.2)}
+.ch-dot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:3px;height:3px;background:rgba(255,80,80,.9);border-radius:50%;box-shadow:0 0 4px rgba(255,0,0,.8)}
+.ch-line{position:absolute;background:rgba(255,255,255,.8);box-shadow:0 0 3px rgba(0,0,0,.5)}
+.ch-t{top:2px;left:50%;transform:translateX(-50%);width:1px;height:14px}
+.ch-b{bottom:2px;left:50%;transform:translateX(-50%);width:1px;height:14px}
+.ch-l{left:2px;top:50%;transform:translateY(-50%);width:14px;height:1px}
+.ch-r{right:2px;top:50%;transform:translateY(-50%);width:14px;height:1px}
+/* Pitch indicator when in POV */
+#pitch-indicator{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:699;pointer-events:none}
+#pitch-bar{width:3px;height:60px;background:linear-gradient(180deg,rgba(255,80,80,.0),rgba(255,80,80,.6),rgba(255,80,80,.0));border-radius:3px;position:relative}
+#pitch-mark{position:absolute;left:50%;transform:translateX(-50%);width:10px;height:2px;background:rgba(255,80,80,.9);border-radius:2px;top:50%;transition:top .05s}
+
+/* ══════════ NOTIFICATIONS ══════════ */
+#notif-area{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:800;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:5px}
+.notif{background:rgba(0,0,0,.88);border:1.5px solid rgba(77,255,145,.4);border-radius:18px;padding:5px 16px;color:#4dff91;font-size:11px;font-weight:700;letter-spacing:1px;opacity:0;transform:translateY(-10px);transition:all .32s}
+.notif.show{opacity:1;transform:translateY(0)}
+.coin-pop{position:fixed;pointer-events:none;z-index:2000;font-size:20px;font-weight:900;color:#ffd040;text-shadow:0 0 12px rgba(255,208,64,.9);animation:coinPop 1.2s ease forwards}
+@keyframes coinPop{0%{opacity:0;transform:translateY(0)scale(.7)}20%{opacity:1;transform:translateY(-20px)scale(1.2)}80%{opacity:1;transform:translateY(-60px)scale(1)}100%{opacity:0;transform:translateY(-90px)scale(.8)}}
+
+/* ══════════ SETTINGS / MODALS ══════════ */
+#settings-ov{display:none;position:fixed;inset:0;z-index:8000;background:rgba(0,0,0,.75);backdrop-filter:blur(16px);align-items:center;justify-content:center}
+#settings-ov.open{display:flex}
+#settings-panel{background:rgba(5,12,5,.97);border:1.5px solid rgba(77,255,145,.2);border-radius:24px;padding:24px;width:min(380px,92vw);max-height:85vh;overflow-y:auto}
+.sp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.sp-title{font-family:'Orbitron',sans-serif;font-size:14px;color:#4dff91;letter-spacing:3px}
+.sp-x{background:none;border:1.5px solid rgba(255,60,100,.4);border-radius:8px;color:#ff4466;font-size:18px;cursor:pointer;width:32px;height:32px;display:flex;align-items:center;justify-content:center}
+.sp-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.sp-lbl{font-size:13px;color:rgba(255,255,255,.7)}
+.sp-toggle{width:44px;height:24px;border-radius:12px;background:rgba(255,255,255,.1);border:none;cursor:pointer;position:relative;transition:background .2s}
+.sp-toggle.on{background:rgba(77,255,145,.4)}
+.sp-toggle::after{content:'';position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .2s;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.sp-toggle.on::after{left:23px}
+
+/* ══════════ CONTEXT MENU ══════════ */
+#ctx-menu{display:none;position:fixed;z-index:5000;background:rgba(3,10,2,.97);border:1.5px solid rgba(77,255,145,.2);border-radius:14px;overflow:hidden;min-width:155px;box-shadow:0 12px 40px rgba(0,0,0,.8)}
+#ctx-menu.show{display:block}
+.ctx-item{padding:10px 16px;font-size:12px;color:rgba(255,255,255,.85);cursor:pointer;transition:background .12s;letter-spacing:.5px;display:flex;align-items:center;gap:8px}
+.ctx-item:hover{background:rgba(77,255,145,.08)}
+.ctx-item.danger{color:#ff5566}.ctx-item.danger:hover{background:rgba(255,60,100,.08)}
+
+/* ══════════ VEHICLE HEALTH ══════════ */
+#vehicle-health{display:none;position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:200;align-items:center;gap:8px;background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:6px 14px}
+#vehicle-health span{font-size:11px;color:rgba(255,255,255,.6)}
+#vehicle-health-bar{width:100px;height:6px;background:rgba(255,255,255,.1);border-radius:6px;overflow:hidden}
+#vehicle-health-fill{height:100%;width:100%;background:linear-gradient(90deg,#44ff88,#88ff44);border-radius:6px;transition:width .2s,background .4s}
+</style>
+</head>
+<body>
+
+<div id="game-container"></div>
+<div id="night-overlay"></div>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="ld-paw">🐾</div>
+  <div class="ld-logo">PUFFY CITY</div>
+  <div class="ld-sub">Mega City Edition · v15</div>
+  <div class="ld-bar"><div class="ld-fill" id="ld-fill"></div></div>
+  <div class="ld-pct" id="ld-pct">0%</div>
+  <div class="ld-tips">💡 Premi 🏪 per aprire il negozio e costruire la tua città!</div>
+</div>
+
+<!-- HUD TOP -->
+<div id="hud">
+  <div class="hud-stats">
+    <div class="stat"><span class="stat-icon">❤️</span><span class="stat-lbl">HP</span><span id="sh" class="stat-val hi">100</span></div>
+    <div class="stat"><span class="stat-icon">🍗</span><span class="stat-lbl">FAME</span><span id="shu" class="stat-val hi">100</span></div>
+    <div class="stat"><span class="stat-icon">⚡</span><span class="stat-lbl">EN</span><span id="se" class="stat-val hi">100</span></div>
+    <div class="stat"><span class="stat-icon">😊</span><span class="stat-lbl">MOOD</span><span id="sm" class="stat-val">😄</span></div>
+  </div>
+  <div class="hud-r">
+    <div class="coin-box">🪙 <span id="sco">500</span></div>
+    <button class="hud-btn" id="btn-ad-coins" title="+100 monete">📺<span class="hud-badge">+100</span></button>
+    <button class="hud-btn" id="btn-daily" title="Premio giornaliero">🎁</button>
+    <button class="hud-btn" id="btn-settings">⚙️</button>
+  </div>
+</div>
+
+<!-- CLOCK -->
+<div id="hud-clock">
+  <span id="hud-timeicon">☀️</span>
+  <span id="hud-time">06:00</span>
+</div>
+
+<!-- MISSIONS -->
+<div id="missions-panel">
+  <div class="mp-head">
+    <span>🎯</span>
+    <span class="mp-title">MISSIONI</span>
+  </div>
+  <div class="mp-list" id="mp-list">
+    <div class="mission-item active" id="m-walk">
+      <div class="mi-name">🐾 Esploratore</div>
+      <div class="mi-desc">Cammina per 200m con Puffy</div>
+      <div class="mi-reward">🪙 +150 monete</div>
+      <div class="mi-progress"><div class="mi-bar" id="m-walk-bar" style="width:0%"></div></div>
+    </div>
+    <div class="mission-item" id="m-build">
+      <div class="mi-name">🏗️ Costruttore</div>
+      <div class="mi-desc">Piazza 3 edifici dalla città</div>
+      <div class="mi-reward">🪙 +300 monete</div>
+      <div class="mi-progress"><div class="mi-bar" id="m-build-bar" style="width:0%"></div></div>
+    </div>
+    <div class="mission-item" id="m-coin">
+      <div class="mi-name">💰 Collezionista</div>
+      <div class="mi-desc">Raccogli 500 monete</div>
+      <div class="mi-reward">🎁 Premio speciale</div>
+      <div class="mi-progress"><div class="mi-bar" id="m-coin-bar" style="width:0%"></div></div>
+    </div>
+    <div class="mission-item" id="m-night">
+      <div class="mi-name">🌙 Nottambulo</div>
+      <div class="mi-desc">Esplora la città di notte</div>
+      <div class="mi-reward">🪙 +200 monete</div>
+      <div class="mi-progress"><div class="mi-bar" id="m-night-bar" style="width:0%"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- CITY STATS -->
+<div id="city-stats">
+  <div class="cs-title">CITTÀ</div>
+  <div class="cs-row"><span class="cs-lbl">🏗️ Edifici</span><span class="cs-val" id="cs-buildings">0</span></div>
+  <div class="cs-row"><span class="cs-lbl">👥 Pop.</span><span class="cs-val" id="cs-pop">120</span></div>
+  <div class="cs-row"><span class="cs-lbl">📈 Reddito</span><span class="cs-val" id="cs-income">+12/m</span></div>
+</div>
+
+<!-- MINIMAP -->
+<div id="minimap">
+  <canvas id="mm-canvas" width="150" height="150"></canvas>
+  <div id="minimap-lbl">MAP</div>
+</div>
+
+<!-- PLACEMENT -->
+<div id="place-hint">📍 Clicca per piazzare · ESC = annulla</div>
+<div id="place-panel">
+  <span id="pp-name">Oggetto</span>
+  <div class="pp-sep"></div>
+  <div class="pp-ctrl">
+    <span class="pp-lbl">🔄</span>
+    <input type="range" id="pp-rot" class="pp-range" min="0" max="359" value="0">
+    <span class="pp-val" id="pp-rot-val">0°</span>
+  </div>
+  <div class="pp-ctrl">
+    <span class="pp-lbl">📐</span>
+    <input type="range" id="pp-scale" class="pp-range" min="10" max="300" value="100">
+    <span class="pp-val" id="pp-scale-val">1.0×</span>
+  </div>
+  <div class="pp-sep"></div>
+  <button id="pp-confirm">✅ PIAZZA</button>
+  <button id="pp-cancel">✕</button>
+  <div class="pp-hint">R/E = ruota · Scroll = scala · Click = piazza · ESC = annulla</div>
+</div>
+
+<!-- CROSSHAIR / RETICLE -->
+<div id="crosshair">
+  <div class="ch-ring"></div>
+  <div class="ch-dot"></div>
+  <div class="ch-line ch-t"></div><div class="ch-line ch-b"></div>
+  <div class="ch-line ch-l"></div><div class="ch-line ch-r"></div>
+</div>
+<!-- PITCH INDICATOR (vertical aim indicator) -->
+<div id="pitch-indicator">
+  <div id="pitch-bar"><div id="pitch-mark"></div></div>
+</div>
+
+<!-- EDIT BUTTON -->
+<button id="btn-edit">
+  <span style="font-size:22px">✏️</span>
+  <span style="font-size:8px;font-weight:900;color:rgba(180,200,255,.8);letter-spacing:1px">EDIT</span>
+</button>
+
+<!-- SHOP BUTTON -->
+<button id="btn-shop">
+  <span class="shop-icon">🏪</span>
+  <span class="shop-lbl">NEGOZIO</span>
+</button>
+<div id="shop-tip">🏪 Compra edifici e costruisci la città!</div>
+
+<!-- POV MOUSE HINT -->
+<div id="pov-hint" style="display:none;position:fixed;top:50%;right:18px;transform:translateY(-50%);z-index:701;pointer-events:none;font-family:'Rajdhani',sans-serif;font-size:10px;color:rgba(255,255,255,.35);text-align:right;line-height:1.8;letter-spacing:.5px">
+  🖱 Trascina per mirare<br>↕ Su/Giù = pitch<br>↔ Sinistra/Destra = svolta<br>Clicca = pointer lock
+</div>
+<!-- NOTIFICATIONS -->
+<div id="notif-area">
+  <div id="notif-save" class="notif">💾 Salvato!</div>
+  <div id="notif-coin" class="notif">🪙 Monete!</div>
+</div>
+
+<!-- VEHICLE HEALTH -->
+<div id="vehicle-health">
+  <span>🚗</span>
+  <div id="vehicle-health-bar"><div id="vehicle-health-fill"></div></div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div id="ctx-menu">
+  <div class="ctx-item" id="ctx-move">📦 Sposta oggetto</div>
+  <div class="ctx-item danger" id="ctx-delete">🗑️ Elimina</div>
+</div>
+
+<!-- CONTROLS -->
+<div id="controls">
+  <div class="ctrl-l">
+    <div id="btn-joy"><div id="joy-thumb"></div></div>
+    <button class="ctrl-btn" id="btn-run">🏃</button>
+    <button class="ctrl-btn" id="btn-pov">POV</button>
+  </div>
+  <div class="ctrl-r">
+    <button class="ctrl-btn" id="btn-fire">🔫</button>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings-ov">
+  <div id="settings-panel">
+    <div class="sp-head">
+      <div class="sp-title">IMPOSTAZIONI</div>
+      <button class="sp-x" id="sp-x">✕</button>
+    </div>
+    <div class="sp-row"><span class="sp-lbl">🔊 Effetti sonori</span><button class="sp-toggle on" id="tog-sfx"></button></div>
+    <div class="sp-row"><span class="sp-lbl">🎵 Musica</span><button class="sp-toggle" id="tog-music"></button></div>
+    <div class="sp-row"><span class="sp-lbl">🌅 Ciclo giorno/notte</span><button class="sp-toggle on" id="tog-daynight"></button></div>
+    <div class="sp-row"><span class="sp-lbl">⚡ Ombre HD</span><button class="sp-toggle on" id="tog-shadows"></button></div>
+    <div class="sp-row"><span class="sp-lbl">📷 Inversione camera</span><button class="sp-toggle" id="tog-invcam"></button></div>
+  </div>
+</div>
+
+<!-- THREE.js -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+<script>
+'use strict';
+window.GS = { editMode: false, game3d: null };
+window._ctxEntry = null;
+
+// ── Loading helpers
+window.setLoadProg = p => {
+  const f = document.getElementById('ld-fill'); if(f) f.style.width = p + '%';
+  const t = document.getElementById('ld-pct');  if(t) t.textContent = Math.round(p) + '%';
+};
+window.hideLoading = () => {
+  const s = document.getElementById('loading'); if(!s) return;
+  s.classList.add('out'); setTimeout(() => s.style.display = 'none', 900);
+};
+
+// ── HUD update
+window.updateHUD = stats => {
+  const cls = v => v < 30 ? 'lo' : v < 60 ? 'md' : 'hi';
+  const set = (id, v, num) => {
+    const el = document.getElementById(id); if(!el) return;
+    el.textContent = num ? Math.round(v) : v;
+    if(num) el.className = 'stat-val ' + cls(v);
+  };
+  set('sh', stats.health, true); set('shu', stats.hunger, true); set('se', stats.energy, true);
+  set('sm', stats.getMood(), false);
+  const sco = document.getElementById('sco'); if(sco) sco.textContent = Math.floor(stats.coins);
+};
+
+window.showNotif = (id, text, dur = 2200) => {
+  const el = document.getElementById(id); if(!el) return;
+  if(text) el.textContent = text;
+  el.classList.add('show'); clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), dur);
+};
+window.showSaved = () => window.showNotif('notif-save', '💾 Salvato!');
+
+window.showCoinPop = (sx, sy, txt) => {
+  const el = document.createElement('div'); el.className = 'coin-pop'; el.textContent = txt;
+  el.style.left = sx + 'px'; el.style.top = sy + 'px'; document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+};
+
+// ── Clock icon update based on time
+function updateClockIcon(t) {
+  const el = document.getElementById('hud-timeicon');
+  if(!el) return;
+  if(t < 0.08 || t > 0.92) el.textContent = '🌅';
+  else if(t < 0.45) el.textContent = '☀️';
+  else if(t < 0.6)  el.textContent = '🌇';
+  else               el.textContent = '🌙';
+}
+
+// ── Minimap
+window.drawMinimap = data => {
+  const canvas = document.getElementById('mm-canvas'); if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = 150, H = 150;
+  ctx.clearRect(0, 0, W, H);
+  // Circular clip
+  ctx.save(); ctx.beginPath(); ctx.arc(W/2, H/2, W/2, 0, Math.PI*2); ctx.clip();
+  ctx.fillStyle = 'rgba(2,8,2,.7)'; ctx.fillRect(0,0,W,H);
+  const sc = data.scale, cx = W/2, cy = H/2;
+  // Grid roads
+  ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = .5;
+  for(let i = 1; i < 8; i++) {
+    const s = W*i/8;
+    ctx.beginPath(); ctx.moveTo(s,0); ctx.lineTo(s,H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,s); ctx.lineTo(W,s); ctx.stroke();
+  }
+  // Objects
+  for(const o of data.objects) {
+    const rx = cx + (o.x - data.centerX) * sc, ry = cy + (o.y - data.centerY) * sc;
+    if(rx < 1 || rx > W-1 || ry < 1 || ry > H-1) continue;
+    ctx.fillStyle = o.cat === 'trees' || o.cat === 'natura' ? 'rgba(34,185,80,.8)' : 'rgba(100,160,255,.7)';
+    ctx.beginPath(); ctx.arc(rx, ry, 2.5, 0, Math.PI*2); ctx.fill();
+  }
+  // Coins
+  for(const c of data.coins) {
+    const rx = cx + (c.x - data.centerX) * sc, ry = cy + (c.y - data.centerY) * sc;
+    if(rx < 2 || rx > W-2 || ry < 2 || ry > H-2) continue;
+    ctx.fillStyle = 'rgba(255,220,40,.9)'; ctx.beginPath(); ctx.arc(rx, ry, 2, 0, Math.PI*2); ctx.fill();
+  }
+  // Puffy (dog)
+  ctx.fillStyle = '#ff6622';
+  ctx.beginPath(); ctx.arc(cx + (data.dogX - data.centerX)*sc, cy + (data.dogY - data.centerY)*sc, 4, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx + (data.dogX - data.centerX)*sc, cy + (data.dogY - data.centerY)*sc, 4, 0, Math.PI*2); ctx.stroke();
+  ctx.restore();
+};
+
+// ── Ad Manager (simulated)
+window.AdManager = {
+  showRewarded(type, cb) {
+    window.showNotif('notif-coin', '📺 Premio ricevuto!', 2000);
+    setTimeout(cb, 800);
+  }
+};
+</script>
+
+<!-- GAME SYSTEMS -->
+<script src="./js/systems/StatsManager.js"></script>
+<script src="./js/systems/MapManager.js"></script>
+<script src="./js/systems/CoinSpawner.js"></script>
+<script src="./js/systems/DogController.js"></script>
+<script src="./js/systems/CityBuilder.js"></script>
+<script src="./js/systems/VehicleSystem.js"></script>
+<script src="./js/systems/NPCManager.js"></script>
+<script src="./js/systems/BirdSystem.js"></script>
+<script src="./js/scenes/ShopScene.js"></script>
+<script src="./js/main.js"></script>
+
+<script>
+'use strict';
+
+// ════════════════════════════════════════════
+//  GAME INIT
+// ════════════════════════════════════════════
+const game = new Game3D(document.getElementById('game-container'));
+window.GS.game3d = game;
+
+// ════════════════════════════════════════════
+//  PLACEMENT PANEL
+// ════════════════════════════════════════════
+document.getElementById('pp-rot').addEventListener('input', e => {
+  const g = window.GS.game3d; if(!g) return;
+  g._placeRot = parseInt(e.target.value) * Math.PI / 180;
+  document.getElementById('pp-rot-val').textContent = e.target.value + '°';
+  g._syncPlacePanelUI?.(); g._updateGhostTransform?.();
+});
+document.getElementById('pp-scale').addEventListener('input', e => {
+  const g = window.GS.game3d; if(!g) return;
+  const mult = parseInt(e.target.value) / 100;
+  g._placeScaleMult = mult;
+  document.getElementById('pp-scale-val').textContent = mult.toFixed(1) + '×';
+  g._syncPlacePanelUI?.(); g._updateGhostTransform?.();
+});
+document.getElementById('pp-confirm').addEventListener('click', () => {
+  const g = window.GS.game3d; if(!g || !g._placeGhost) return;
+  const p = g._placeGhost.position;
+  g._doPlace_direct(p.x, p.z);
+});
+document.getElementById('pp-cancel').addEventListener('click', () => window.GS.game3d?.cancelPlace());
+
+// ════════════════════════════════════════════
+//  SHOP BUTTON
+// ════════════════════════════════════════════
+document.getElementById('btn-shop').addEventListener('click', () => {
+  const s = window.GS.game3d?.shop;
+  if(s && !s._locked) s.togglePanel();
+  document.getElementById('shop-tip').classList.remove('show');
+});
+
+// ════════════════════════════════════════════
+//  EDIT BUTTON
+// ════════════════════════════════════════════
+document.getElementById('btn-edit').addEventListener('click', () => {
+  const g = window.GS.game3d; if(!g) return;
+  window.GS.editMode = !window.GS.editMode;
+  document.getElementById('btn-edit').classList.toggle('active', window.GS.editMode);
+  window.showNotif('notif-save', window.GS.editMode ? '✏️ Modalità Modifica ON — clicca oggetti' : '✅ Modalità Modifica OFF', 1800);
+});
+
+// ════════════════════════════════════════════
+//  POV / GTA MODE
+// ════════════════════════════════════════════
+(function() {
+  let _active = false;
+  function enter(g) {
+    _active = true; g._povMode = true; g._povPitch = 0;
+    g._gtaCamX = null; g._gtaCamZ = null;
+    document.getElementById('crosshair').style.display = 'block';
+    document.getElementById('pitch-indicator').style.display = 'block';
+    document.getElementById('pov-hint').style.display = 'block';
+    document.getElementById('btn-pov').classList.add('active');
+    if(g.scene.fog) g.scene.fog.density = 0.003;
+    window.showNotif('notif-save', '🎮 POV — WASD/frecce · mouse su/giù per mirare', 2200);
+  }
+  function exit(g) {
+    _active = false; g._povMode = false; g._povPitch = 0;
+    document.getElementById('crosshair').style.display = 'none';
+    document.getElementById('pitch-indicator').style.display = 'none';
+    document.getElementById('pov-hint').style.display = 'none';
+    document.getElementById('btn-pov').classList.remove('active');
+    if(g.scene.fog) g.scene.fog.density = 0.0025;
+  }
+
+  // Update pitch indicator every frame
+  setInterval(() => {
+    const g = window.GS.game3d;
+    if(!g?._povMode) return;
+    const pitch = g._povPitch || 0;  // -0.65 to 0.65
+    const pct = (pitch + 0.65) / 1.3;  // 0 = top (looking up), 1 = bottom (looking down)
+    const mark = document.getElementById('pitch-mark');
+    if(mark) mark.style.top = (pct * 56) + '%';
+  }, 50);
+  document.getElementById('btn-pov').addEventListener('click', () => {
+    const g = window.GS.game3d; if(!g) return;
+    if(_active) {
+      exit(g);
+      if(document.pointerLockElement) document.exitPointerLock();
+    } else {
+      enter(g);
+      // Request pointer lock for FPS mouse look
+      const canvas = g.renderer?.domElement;
+      if(canvas) canvas.requestPointerLock();
+    }
+  });
+  // Also enter POV by clicking canvas
+  document.addEventListener('click', () => {
+    const g = window.GS.game3d;
+    if(g?._povMode && !document.pointerLockElement) {
+      g.renderer?.domElement?.requestPointerLock();
+    }
+  });
+  // Exit POV when pointer lock lost
+  document.addEventListener('pointerlockchange', () => {
+    if(!document.pointerLockElement) {
+      const g = window.GS.game3d;
+      if(g?._povMode) {
+        document.getElementById('crosshair').style.display = 'none';
+        document.getElementById('btn-pov').classList.remove('active');
+        // Don't exit POV fully — just lose pointer lock. User can click to re-lock.
+      }
+    }
+  });
+})();
+
+// ════════════════════════════════════════════
+//  AD COINS BUTTON
+// ════════════════════════════════════════════
+document.getElementById('btn-ad-coins').addEventListener('click', () => {
+  window.AdManager.showRewarded('coins', () => {
+    const g = window.GS.game3d;
+    if(g?.stats) { g.stats.coins += 100; window.updateHUD(g.stats); }
+    window.showNotif('notif-coin', '📺 +100 🪙 monete!', 2000);
+  });
+});
+
+// ════════════════════════════════════════════
+//  DAILY REWARD
+// ════════════════════════════════════════════
+document.getElementById('btn-daily').addEventListener('click', () => {
+  const key = 'daily_' + new Date().toDateString();
+  if(localStorage.getItem(key)) { window.showNotif('notif-coin', '🎁 Già riscosso oggi!', 2000); return; }
+  localStorage.setItem(key, '1');
+  const g = window.GS.game3d;
+  const reward = 200 + Math.floor(Math.random() * 300);
+  if(g?.stats) { g.stats.coins += reward; window.updateHUD(g.stats); }
+  window.showNotif('notif-coin', `🎁 Premio giornaliero: +${reward} 🪙!`, 2500);
+});
+
+// ════════════════════════════════════════════
+//  SETTINGS
+// ════════════════════════════════════════════
+document.getElementById('btn-settings').addEventListener('click', () => {
+  document.getElementById('settings-ov').classList.add('open');
+});
+document.getElementById('sp-x').addEventListener('click', () => {
+  document.getElementById('settings-ov').classList.remove('open');
+});
+document.getElementById('settings-ov').addEventListener('click', e => {
+  if(e.target === document.getElementById('settings-ov'))
+    document.getElementById('settings-ov').classList.remove('open');
+});
+document.querySelectorAll('.sp-toggle').forEach(btn => {
+  btn.addEventListener('click', () => btn.classList.toggle('on'));
+});
+// Day-night toggle
+document.getElementById('tog-daynight').addEventListener('click', () => {
+  const g = window.GS.game3d; if(!g) return;
+  g._daySpeed = g._daySpeed > 0 ? 0 : 0.0008;
+});
+
+// ════════════════════════════════════════════
+//  CONTEXT MENU
+// ════════════════════════════════════════════
+const ctxMenu = document.getElementById('ctx-menu');
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.getElementById('ctx-move').addEventListener('click', () => {
+  ctxMenu.classList.remove('show');
+  if(window._ctxEntry) window.GS.game3d?.startMoveObject(window._ctxEntry);
+});
+document.getElementById('ctx-delete').addEventListener('click', () => {
+  ctxMenu.classList.remove('show');
+  if(window._ctxEntry) window.GS.game3d?.deleteObject(window._ctxEntry);
+});
+document.addEventListener('click', () => ctxMenu.classList.remove('show'));
+
+// ════════════════════════════════════════════
+//  MISSION TRACKER
+// ════════════════════════════════════════════
+const missions = {
+  walk:  { goal: 200, cur: 0, reward: 150, done: false },
+  build: { goal: 3,   cur: 0, reward: 300, done: false },
+  coin:  { goal: 500, cur: 0, reward: 250, done: false },
+  night: { goal: 1,   cur: 0, reward: 200, done: false },
+};
+let _lastDogX = 0, _lastDogZ = 0, _buildCount = 0, _coinStarted = false;
+
+setInterval(() => {
+  const g = window.GS.game3d; if(!g) return;
+
+  // Walk mission
+  if(!missions.walk.done) {
+    const dx = (g.dog?.getX() ?? 0) - _lastDogX;
+    const dz = (g.dog?.getZ() ?? 0) - _lastDogZ;
+    const dist = Math.hypot(dx, dz);
+    if(dist < 5) { missions.walk.cur += dist; }
+    _lastDogX = g.dog?.getX() ?? 0; _lastDogZ = g.dog?.getZ() ?? 0;
+    const pct = Math.min(100, missions.walk.cur / missions.walk.goal * 100);
+    document.getElementById('m-walk-bar').style.width = pct + '%';
+    if(missions.walk.cur >= missions.walk.goal) {
+      missions.walk.done = true;
+      document.getElementById('m-walk').classList.add('done');
+      if(g.stats) g.stats.coins += missions.walk.reward;
+      window.showNotif('notif-coin', `✅ Missione Esploratore! +${missions.walk.reward} 🪙`, 3000);
+    }
+  }
+
+  // Coin mission
+  const coins = g.stats?.coins ?? 0;
+  if(!missions.coin.done) {
+    const pct = Math.min(100, coins / missions.coin.goal * 100);
+    document.getElementById('m-coin-bar').style.width = pct + '%';
+    if(coins >= missions.coin.goal) {
+      missions.coin.done = true;
+      document.getElementById('m-coin').classList.add('done');
+      if(g.stats) g.stats.coins += missions.coin.reward;
+      window.showNotif('notif-coin', `✅ Missione Collezionista! +${missions.coin.reward} 🪙`, 3000);
+    }
+  }
+
+  // Night mission
+  if(!missions.night.done && g._dayTime > 0.55 && g._dayTime < 0.95) {
+    missions.night.cur = 1;
+    document.getElementById('m-night-bar').style.width = '100%';
+    missions.night.done = true;
+    document.getElementById('m-night').classList.add('done');
+    if(g.stats) g.stats.coins += missions.night.reward;
+    window.showNotif('notif-coin', `🌙 Missione Nottambulo! +${missions.night.reward} 🪙`, 3000);
+  }
+
+  // City stats update
+  const buildEl = document.getElementById('cs-buildings');
+  const buildCount = g.mapManager?._objects?.length ?? 0;
+  if(buildEl) buildEl.textContent = buildCount;
+
+  // Build mission
+  if(!missions.build.done) {
+    const pct = Math.min(100, buildCount / missions.build.goal * 100);
+    document.getElementById('m-build-bar').style.width = pct + '%';
+    if(buildCount >= missions.build.goal) {
+      missions.build.done = true;
+      document.getElementById('m-build').classList.add('done');
+      if(g.stats) g.stats.coins += missions.build.reward;
+      window.showNotif('notif-coin', `🏗️ Missione Costruttore! +${missions.build.reward} 🪙`, 3000);
+    }
+  }
+
+  // Income based on buildings
+  const income = 12 + buildCount * 3;
+  const incEl = document.getElementById('cs-income');
+  if(incEl) incEl.textContent = `+${income}/m`;
+  // Passive income every 10 sec
+  if(g.stats && Math.random() < 0.1) g.stats.coins += income * 0.1;
+
+  // Clock icon
+  updateClockIcon(g._dayTime ?? 0.25);
+
+}, 300);
+
+// ════════════════════════════════════════════
+//  VEHICLE HEALTH BAR
+// ════════════════════════════════════════════
+setInterval(() => {
+  const g = window.GS.game3d; if(!g) return;
+  const v = g.dog?._vehicle;
+  const hd = document.getElementById('vehicle-health');
+  const fd = document.getElementById('vehicle-health-fill');
+  if(v && v.mesh?._health !== undefined) {
+    hd.style.display = 'flex';
+    const hp = Math.max(0, v.mesh._health / (v.mesh._maxHealth || 100));
+    fd.style.width = (hp * 100) + '%';
+    fd.style.background = hp > 0.6
+      ? 'linear-gradient(90deg,#44ff88,#88ff44)'
+      : hp > 0.3
+        ? 'linear-gradient(90deg,#ff8800,#ffcc00)'
+        : 'linear-gradient(90deg,#ff2200,#ff6600)';
+  } else {
+    hd.style.display = 'none';
+  }
+}, 200);
+
+// ════════════════════════════════════════════
+//  SHOP TOOLTIP (show on start, hide after 5s)
+// ════════════════════════════════════════════
+setTimeout(() => {
+  const tt = document.getElementById('shop-tip');
+  if(tt) { tt.classList.add('show'); setTimeout(() => tt.classList.remove('show'), 5000); }
+}, 2500);
+</script>
+</body>
+</html>
